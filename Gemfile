@@ -121,7 +121,7 @@ end
 # none of it at boot. The server it binds is the WEBrick declared above, reached
 # through rackup's pure-Ruby handler.
 # Rack must include the multipart, host validation and static-header security fixes.
-gem "rack", "~> 3.2", ">= 3.2.8"
+gem "rack", "~> 3.2"
 gem "sinatra", "~> 4.1"
 gem "rackup", "~> 2.2"
 
