@@ -1,0 +1,11 @@
+extends:
+  - recommended
+rules:
+  rule/no-raw-html:
+    subject:
+      type: any
+      property: [description, summary, title]
+    assertions:
+      notPattern: /<[A-Za-z\/!?]/
+    message: Raw HTML in spec text is rendered unsanitised into API.html. Reword it without an opening angle bracket followed by a letter, slash, ! or ?.
+    severity: error

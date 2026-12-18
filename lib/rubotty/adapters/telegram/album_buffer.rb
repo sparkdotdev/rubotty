@@ -115,7 +115,8 @@ module Rubotty
 
           first.with(
             body: captioned.body,
-            attachments: ordered.flat_map(&:attachments)
+            attachments: ordered.flat_map(&:attachments),
+            raw: (first.raw || {}).merge("rubotty_album_message_ids" => ordered.map { |part| part.ref.native_id })
           )
         end
 

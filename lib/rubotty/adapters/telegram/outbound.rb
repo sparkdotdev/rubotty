@@ -70,7 +70,7 @@ module Rubotty
         # separate messages lose the fact that they were posted together.
         def album?(attachments)
           attachments.size > 1 &&
-            attachments.all? { |a| ALBUM_KINDS.include?(a.kind) && a.resolvable? }
+            attachments.all? { |a| ALBUM_KINDS.include?(a.kind) && !media_source(a).to_s.strip.empty? }
         end
 
         # Telegram caps a single media group at MAX_ALBUM items, so an album
@@ -89,7 +89,7 @@ module Rubotty
 
         def album_group_call(message, endpoint, chunk, lead:)
           media = chunk.each_with_index.map do |attachment, index|
-            item = { type: attachment.kind.to_s, media: attachment.url }
+            item = { type: attachment.kind.to_s, media: media_source(attachment) }
             # Telegram shows the caption of the FIRST item as the album's
             # caption. Putting it on every item repeats it under each photo.
             if lead && index.zero?
@@ -218,7 +218,7 @@ module Rubotty
           method, key = SEND_METHODS.fetch(attachment.kind, SEND_METHODS[:document])
           # A blank url is not resolvable, matching #resolvable? elsewhere; a bare
           # "" would otherwise pass this as a source and Telegram would 400 on it.
-          source = attachment.resolvable? ? attachment.url : attachment.native_ref
+          source = media_source(attachment)
           return unresolved_call(message, endpoint, attachment, lead: lead) if source.to_s.strip.empty?
 
           params = base_params(endpoint).merge(key => source)
@@ -232,6 +232,10 @@ module Rubotty
             params[:parse_mode] = "HTML"
           end
           [method, params]
+        end
+
+        def media_source(attachment)
+          attachment.resolvable? ? attachment.url : attachment.native_ref
         end
 
         # A source Telegram cannot fetch falls back to a note rather than being

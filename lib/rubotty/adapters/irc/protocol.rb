@@ -181,12 +181,18 @@ module Rubotty
           [text.to_s.delete("\x01"), false]
         end
 
-        # Split a message into wire ready lines: hard newlines become separate
-        # lines (IRC has no multi line message), and an over long line is
-        # wrapped, preferring to break on a space so words stay whole.
+        # Split a message into wire ready lines: hard line breaks (LF, CR or
+        # CRLF, all of which end an IRC line) become separate lines, since IRC
+        # has no multi line message, and an over long line is wrapped,
+        # preferring to break on a space so words stay whole.
         def split_message(text, max_bytes: MAX_MESSAGE_BYTES)
-          text.to_s.split("\n", -1).flat_map { |line| wrap(line, max_bytes) }.reject(&:empty?)
+          text.to_s.split(/\r\n|\r|\n/, -1).flat_map { |line| wrap(line, max_bytes) }.reject(&:empty?)
         end
+
+        # The last step before text reaches the socket: a CR, LF or NUL inside
+        # a line would end it early, and what follows would be read as a new
+        # command from the bot's own connection.
+        def wire_safe(text) = text.to_s.delete("\r\n\0")
 
         def wrap(line, max_bytes)
           return [line] if line.bytesize <= max_bytes

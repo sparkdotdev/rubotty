@@ -58,24 +58,23 @@ module Rubotty
         def nobody_to_tell? = audience.to_i.zero?
       end
 
-      # DMs +text+ to every operator of ONE community, on every platform they're
-      # reachable on, best effort in exactly the same way {#notify!} is.
-      # Reachability depends on each operator's adapter and connection. Adapters
-      # with direct-message support can deliver; unavailable or refused targets
-      # are recorded without preventing delivery to the remaining operators.
+      # DMs +text+ to every reachable operator of one community, on every
+      # linked platform. Unavailable or refused recipients do not prevent
+      # delivery to others. A private media preview block can report success
+      # for its candidate, with a text DM as the fallback.
       #
       # @param community_id [Integer]
       # @return [Delivery]
-      def notify_operators!(community_id:, text:)
+      def notify_operators!(community_id:, text:, dm_only: false, &preview)
         return Delivery.none if community_id.nil? || text.to_s.strip.empty?
 
-        room = notify_room(community_id, text)
+        room = notify_room(community_id, text) unless dm_only
         return room unless room.nil?
 
         targets = operator_candidates(community_id)
         # One refused DM must never cost the operators who ARE reachable
         # theirs, so each delivery is its own attempt and its own outcome.
-        outcomes = targets.map { |candidate| delivery_of(candidate, text, community_id: community_id) }
+        outcomes = targets.map { |candidate| delivery_of(candidate, text, community_id: community_id, &preview) }
         Delivery.new(audience: targets.length, reached: outcomes.count(:sent),
                      refused: outcomes.count(:refused), unreachable: outcomes.count(:unreachable))
       rescue StandardError => e
@@ -163,7 +162,7 @@ module Rubotty
           return missed(candidate, :unreachable, "the platform has no DM", community_id)
         end
 
-        if adapter.send_admin_dm(candidate[:native_id], text)
+        if (block_given? && yield(candidate)) || adapter.send_admin_dm(candidate[:native_id], text)
           @reachability.delivered(candidate[:identity_id])
           return :sent
         end

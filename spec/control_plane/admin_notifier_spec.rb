@@ -159,6 +159,15 @@ RSpec.describe Rubotty::ControlPlane::AdminNotifier, :control_plane do
         expect(telegram.dms).to be_empty
       end
 
+      it "keeps explicit private alerts out of the nominated alert room" do
+        private_alert = described_class.new(models: models, adapters: adapters, registry: registry)
+
+        expect(private_alert.notify_operators!(community_id: community.id, text: "private", dm_only: true).reached).to eq(2)
+        expect(posting.posts).to be_empty
+        expect(telegram.dms.first[:text]).to eq("private")
+      end
+
+
       # An alert nobody hears is the failure the audit trail exists to record,
       # so a room that cannot be posted to must not swallow one.
       it "falls back to DMs when the room refuses the post" do

@@ -35,7 +35,10 @@ module Rubotty
       # The only names copied into the sandbox child's environment. Everything
       # else in this process's ENV, bot tokens and DATABASE_URL included, stays
       # out, whether or not sandbox.lua still strips os by the time the script runs.
-      SAFE_ENV_VARS = %w[PATH HOME LANG].freeze
+      # LUA_PATH and LUA_CPATH are the interpreter's module search path, set by the
+      # operator and not a secret; a buildpack deployment reaches the vendored
+      # MessagePack only through them.
+      SAFE_ENV_VARS = %w[PATH HOME LANG LUA_PATH LUA_CPATH].freeze
 
       # Address space ceiling for the child, in bytes. The kernel enforces this
       # from the first instruction, so ("x"):rep(1e12) dies in the child rather

@@ -68,8 +68,24 @@ local function copied(value, depth)
   return out
 end
 
+-- The codec below resolves s:byte() and s:sub() through the string metatable,
+-- which a script's own string table sits behind while it runs, so every
+-- pack and unpack swaps in this untouched snapshot first.
+local STRING_META = getmetatable("")
+local TRANSPORT_STRING = {}
+for name, fn in pairs(string) do TRANSPORT_STRING[name] = fn end
+
+local function with_transport_strings(fn, value)
+  local previous = STRING_META and STRING_META.__index
+  if STRING_META then STRING_META.__index = TRANSPORT_STRING end
+  local ok, result = pcall(fn, value)
+  if STRING_META then STRING_META.__index = previous end
+  return ok, result
+end
+
 local function write(frame)
-  local body = mp.pack(frame)
+  local ok, body = with_transport_strings(mp.pack, frame)
+  if not ok then error(body, 0) end
   io.stdout:write(string.pack(">I4", #body), body)
 end
 
@@ -83,7 +99,7 @@ local function read_frame()
   local body = length > 0 and io.read(length) or ""
   if not body or #body < length then return nil end
 
-  local ok, frame = pcall(mp.unpack, body)
+  local ok, frame = with_transport_strings(mp.unpack, body)
   if not ok or type(frame) ~= "table" then
     write({ t = "error", m = "the child could not decode a frame: " .. tostring(not ok and frame or "not an object") })
     return nil
@@ -110,8 +126,6 @@ local DENIED = {
 -- and `("x").dump` see exactly what the allow list offers. mp itself
 -- resolves `s:byte()`, `s:sub()` and `s:gsub()` through this same
 -- metatable, so those three must stay in Sandbox::MODULES' string list.
-local STRING_META = getmetatable("")
-
 local function narrow_string_methods(copy)
   if STRING_META then STRING_META.__index = copy or {} end
 end
@@ -205,6 +219,7 @@ local function invoke(frame)
   -- it here as well would leave the old shape working as an alias nobody
   -- maintains.
   local ok, result = pcall(chunk)
+  narrow_string_methods(TRANSPORT_STRING)
   -- Belt and braces behind the setmetatable guard: run anything still pending
   -- here, where this invocation's own registry is still the one answering, and
   -- before the done frame lets the parent check the child back in. Twice,

@@ -711,6 +711,27 @@ RSpec.describe Rubotty::Adapters::Irc::Client do
 
   # There is no request id, so a moderation error numeral is matched to the
   # oldest in-flight kick/ban/unban command against the same channel.
+  describe "text that carries line breaks onto the wire" do
+    it "writes a message holding a bare carriage return as two PRIVMSG lines and nothing else" do
+      stub_const("#{described_class}::SEND_INTERVAL", 0)
+      client.privmsg("#general", "hi\rQUIT :x")
+      expect(writes).to eq(["PRIVMSG #general :hi\r\n", "PRIVMSG #general :QUIT :x\r\n"])
+      expect(writes.none? { |line| line.start_with?("QUIT") }).to be(true)
+    end
+
+    it "writes a kick whose reason holds a line break as exactly one line" do
+      stub_const("#{described_class}::MODERATION_TIMEOUT", 0.02)
+      client.kick("#general", "nick", reason: "a\nMODE #general +o x")
+      expect(writes.size).to eq(1)
+      expect(writes.first).to eq("KICK #general nick :aMODE #general +o x\r\n")
+    end
+
+    it "strips a carriage return from a raw line" do
+      client.send(:send_line, "NICK a\rQUIT")
+      expect(writes).to eq(["NICK aQUIT\r\n"])
+    end
+  end
+
   describe "#kick, #ban and #unban reading moderation errors" do
     def line(raw) = Rubotty::Adapters::Irc::Protocol.parse(raw)
 

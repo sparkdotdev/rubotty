@@ -54,7 +54,7 @@ gem "rexml", "~> 3.4"
 # The YAML engine, in place of Psych. Pure Ruby, unlike Psych's bundled libyaml
 # C extension, and reads YAML 1.2.2 instead of 1.1. HTTPS keeps clean public
 # clones usable without deployment credentials. The lockfile pins the revision.
-gem "yamlcamel-ruby", git: "https://github.com/sparkdotdev/yamlcamel-ruby.git", ref: "847e58df5d36056e6d7b0f46077d17f0a5d1ca17"
+gem "yamlcamel-ruby", git: "https://github.com/sparkdotdev/yamlcamel-ruby.git", ref: "2b08af9c5cf593315a52334ae187e3233e7f83f0"
 
 # Query layer for the message map.
 gem "sequel", "~> 5.106"
@@ -121,8 +121,8 @@ end
 # none of it at boot. The server it binds is the WEBrick declared above, reached
 # through rackup's pure-Ruby handler.
 # Rack must include the multipart, host validation and static-header security fixes.
-gem "rack", "~> 3.2", ">= 3.2.8"
-gem "sinatra", "~> 4.1"
+gem "rack", "~> 3.2", ">= 3.2.9"
+gem "sinatra", "~> 4.1", ">= 4.2.2"
 gem "rackup", "~> 2.2"
 
 # Renders README.md on the dashboard index. Picked over redcarpet and

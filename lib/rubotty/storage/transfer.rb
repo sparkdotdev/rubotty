@@ -99,6 +99,7 @@ module Rubotty
         alerts
         relay_fingerprints
         rehosted_files
+        image_reviews
         rehosted_upload_tickets
         webhook_subscriptions
         webhook_deliveries

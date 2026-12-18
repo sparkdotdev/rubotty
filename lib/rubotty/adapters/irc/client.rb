@@ -313,7 +313,7 @@ module Rubotty
         end
 
         def send_line(line)
-          @write_mutex.synchronize { @socket&.write("#{line}\r\n") }
+          @write_mutex.synchronize { @socket&.write("#{Protocol.wire_safe(line)}\r\n") }
         rescue StandardError => e
           raise AdapterError.new("IRC write failed: #{e.message}", adapter: :irc, retryable: true)
         end
@@ -334,7 +334,7 @@ module Rubotty
 
             pace_send
             queue = register_echo_wait(channel) if capture_echo?
-            @socket.write("#{prefix}PRIVMSG #{channel} :#{line}\r\n")
+            @socket.write("#{prefix}PRIVMSG #{Protocol.wire_safe(channel)} :#{Protocol.wire_safe(line)}\r\n")
           end
           queue && wait_for_echo(channel, queue)
         rescue StandardError => e

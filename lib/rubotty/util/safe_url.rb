@@ -16,6 +16,9 @@ module Rubotty
 
       REDACTED = "<redacted>"
 
+      # The only schemes a link shown to a person may carry.
+      WEB = %r{\Ahttps?://}i
+
       module_function
 
       # Does this URL embed a secret?
@@ -41,6 +44,10 @@ module Rubotty
 
         url
       end
+
+      # Whether the URL is an http or https link, the only kind a browser
+      # should be handed as a clickable link or an image source.
+      def web?(url) = WEB.match?(url.to_s.strip)
 
       # A form safe to write to a log, keeping enough shape to debug with.
       def redact(url)

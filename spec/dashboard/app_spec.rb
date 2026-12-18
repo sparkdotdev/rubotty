@@ -112,6 +112,47 @@ RSpec.describe Rubotty::Dashboard::App, :control_plane do
       expect(last_response.status).to eq(302)
     end
 
+    it "blocks an address after repeated wrong secrets, even for the right one, until the window passes" do
+      moment = [1000.0]
+      app.set :login_throttle, Rubotty::Dashboard::LoginThrottle.new(clock: -> { moment.first })
+
+      Rubotty::Dashboard::LoginThrottle::MAX_FAILURES.times do
+        post "/login", secret: "not-it"
+        expect(last_response.status).to eq(401)
+      end
+
+      post "/login", secret: secret
+      expect(last_response.status).to eq(429)
+      expect(last_response.headers["retry-after"].to_i).to be_between(1, Rubotty::Dashboard::LoginThrottle::WINDOW_SECONDS)
+      expect(last_response.body).to include("Too many attempts")
+      get "/"
+      expect(last_response.status).to eq(302)
+
+      moment[0] += 301
+      post "/login", secret: secret
+      expect(last_response.status).to eq(302)
+      get "/"
+      expect(last_response.status).to eq(200)
+    end
+
+    it "resets the count on a correct secret" do
+      (Rubotty::Dashboard::LoginThrottle::MAX_FAILURES - 1).times { post "/login", secret: "not-it" }
+      post "/login", secret: secret
+      expect(last_response.status).to eq(302)
+      post "/logout"
+
+      (Rubotty::Dashboard::LoginThrottle::MAX_FAILURES - 1).times { post "/login", secret: "not-it" }
+      post "/login", secret: secret
+      expect(last_response.status).to eq(302)
+    end
+
+    it "gives each assembled app its own counter" do
+      first = Rubotty::Dashboard::App.assemble(deps: deps, env: env)
+      second = Rubotty::Dashboard::App.assemble(deps: deps, env: env)
+
+      expect(first.login_throttle).not_to equal(second.login_throttle)
+    end
+
     it "accepts the correct secret and then serves protected pages" do
       login!
       expect(last_response.status).to eq(302)

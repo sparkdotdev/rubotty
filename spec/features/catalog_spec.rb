@@ -6,7 +6,7 @@ RSpec.describe Rubotty::Features::Catalog do
   it "lists every real feature by its stable key" do
     expect(described_class.names).to contain_exactly(
       "scripts", "bridge", "moderation", "word_filter", "moderated_room", "content_policy", "mention_spam", "link_filter", "anti_spam", "multipost", "warnings",
-      "identity_history", "reports",
+        "identity_history", "reports", "image_moderation", "bot_mentions",
       "faq", "semantic_analysis", "topic_routing", "topic_routing_moves",
       "link_annotation", "greetings", "scheduled_announcements", "operator_requests", "utility_commands",
       "keyword_watch", "nickname", "redirection", "identify_topic", "anti_raid", "command_builder", "disabled_command_notice", "translation",

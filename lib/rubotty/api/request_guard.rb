@@ -12,6 +12,8 @@ module Rubotty
       # Match Sinatra's path language, including encoded literal characters.
       ADMIN_PATH = Mustermann.new("/admin/*")
       UPLOAD_PATH = Mustermann.new("/admin/communities/:slug/files")
+      # An encoded slash or backslash, or a literal backslash, in a path.
+      ENCODED_SEPARATOR = /%2f|%5c|\\/i
 
       def self.response(status, message, authenticated: false, headers: {})
         body = YAMLCamel.dump({ "error" => message })
@@ -19,6 +21,15 @@ module Rubotty
                    "connection" => "close" }.merge(headers)
         values["x-rubotty-version"] = Rubotty::VERSION.to_s if authenticated
         [status, values, [body]]
+      end
+
+      # Whether the path holds something a router would rewrite into another
+      # route: an encoded separator or a dot segment. Such a request is refused
+      # outright, so the path a key was authorised for is the path that is routed.
+      def self.ambiguous_path?(path)
+        return true if path.match?(ENCODED_SEPARATOR)
+
+        path.split("/").any? { |segment| %w[. ..].include?(segment.gsub(/%2e/i, ".")) }
       end
 
       def initialize(app, deps:, marker:, text_limit:, envelope_bytes:)
@@ -44,6 +55,8 @@ module Rubotty
         @deps.rate_limiter.record!(key)
         @deps.api_keys.touch_last_used(key)
         env[CLAIM_KEY] = { marker: @marker, token: token }
+        return self.class.response(404, "not found", authenticated: true) if self.class.ambiguous_path?(env["PATH_INFO"].to_s)
+
         if ADMIN_PATH.params(env["PATH_INFO"].to_s) && key.scope != ControlPlane::ApiKeys::SCOPE_ADMINISTRATOR
           return self.class.response(403, "administrator scope required", authenticated: true)
         end

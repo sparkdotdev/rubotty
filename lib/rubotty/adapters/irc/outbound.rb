@@ -50,7 +50,7 @@ module Rubotty
           return nil unless message.quotable_reply?
 
           preview = message.reply_preview
-          text = preview.body.text.gsub("\n", " ")
+          text = preview.body.text.gsub(/[\r\n]+/, " ")
           label = preview.label
           header = label ? "#{label}: " : ""
           "> #{header}#{text}\n"

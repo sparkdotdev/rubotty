@@ -4,7 +4,6 @@ require "spec_helper"
 require "rubotty/dashboard"
 require "rack/test"
 require "zlib"
-require "yaml"
 
 RSpec.describe "the dashboard Datastore settings", :control_plane do
   include Rack::Test::Methods

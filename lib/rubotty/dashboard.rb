@@ -22,6 +22,7 @@ require "rubotty/dashboard/readme_renderer"
 require "rubotty/dashboard/role"
 require "rubotty/dashboard/search_scope"
 require "rubotty/dashboard/view_data"
+require "rubotty/dashboard/login_throttle"
 require "rubotty/dashboard/app"
 require "rubotty/dashboard/server"
 

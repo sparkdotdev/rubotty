@@ -165,12 +165,14 @@
       if (m.body) { text.textContent = m.body; }
       bubble.appendChild(text);
       (m.attachments || []).forEach(function (att) {
-        if (att.kind === "photo" && att.url) {
+        // Only an http or https link is shown as one; anything else reads as no link.
+        var web = /^https?:\/\//i.test(att.url || "");
+        if (att.kind === "photo" && web) {
           var img = document.createElement("img");
           img.src = att.url;
           img.alt = att.filename || "image";
           bubble.appendChild(img);
-        } else if (att.url) {
+        } else if (web) {
           var a = document.createElement("a");
           a.href = att.url; a.target = "_blank"; a.rel = "noopener noreferrer";
           a.textContent = att.filename || att.kind || "attachment";

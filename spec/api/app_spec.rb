@@ -39,6 +39,16 @@ RSpec.describe Rubotty::Api::App, :control_plane do
     { "HTTP_AUTHORIZATION" => "Bearer #{token}" }
   end
 
+  describe "an unknown route" do
+    it "answers 404 with a YAML error body, not Sinatra's HTML page" do
+      get "/nope", {}, bearer(developer_token)
+
+      expect(last_response.status).to eq(404)
+      expect(last_response.content_type).to start_with("application/yaml")
+      expect(YAMLCamel.load(last_response.body)).to eq("error" => "not found")
+    end
+  end
+
   describe "GET /healthz" do
     it "answers without a bearer token, as plain text" do
       get "/healthz"
@@ -645,6 +655,16 @@ RSpec.describe Rubotty::Api::App, :control_plane do
       row = YAMLCamel.load(last_response.body)["api_keys"].find { |entry| entry["public_id"] == issued.key_row.public_id }
       expect(row["label"]).to eq("Discord relay bot")
       expect(row["community"]).to eq("sample")
+    end
+
+    it "names the platform account a bridge key is bound to, and leaves the field out for an ordinary key" do
+      bridge = keys.issue(scope: "developer", community: community, label: "acme bridge key", platform_account: "acme-bridge")
+      plain = keys.issue(scope: "developer", community: community, label: "plain key")
+      get "/admin/api-keys", {}, bearer(administrator_token)
+      rows = YAMLCamel.load(last_response.body)["api_keys"].to_h { |entry| [entry["public_id"], entry] }
+
+      expect(rows.fetch(bridge.key_row.public_id)["platform_account"]).to eq("acme-bridge")
+      expect(rows.fetch(plain.key_row.public_id)).not_to have_key("platform_account")
     end
   end
 

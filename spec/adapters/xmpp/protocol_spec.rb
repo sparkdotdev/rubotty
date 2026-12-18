@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "rexml/document"
 
 RSpec.describe Rubotty::Adapters::Xmpp::Protocol do
   describe "escaping" do
@@ -10,6 +11,33 @@ RSpec.describe Rubotty::Adapters::Xmpp::Protocol do
 
     it "also escapes the quote characters in an attribute value" do
       expect(described_class.escape_attr(%(he said "hi" & 'bye'))).to eq("he said &quot;hi&quot; &amp; &apos;bye&apos;")
+    end
+  end
+
+  describe "characters XML forbids" do
+    ["a\u0002b", "a\u000Cb", "a\uFFFEb", "a\u0000b", "a\u001Fb"].each do |body|
+      it "drops them from #{body.inspect} so the stanza stays well formed" do
+        stanza = described_class.groupchat("r@c.example", body, id: "i")
+        document = REXML::Document.new(stanza)
+        expect(document.root.elements["body"].text).to eq("ab")
+      end
+    end
+
+    it "drops them from an attribute value" do
+      expect(described_class.escape_attr("a\u0002b")).to eq("ab")
+    end
+
+    it "keeps tab and line feed" do
+      stanza = described_class.groupchat("r@c.example", "tab\there\nline", id: "i")
+      expect(REXML::Document.new(stanza).root.elements["body"].text).to eq("tab\there\nline")
+    end
+
+    it "keeps characters outside the basic plane" do
+      expect(described_class.escape_text("smile \u{1F600}")).to eq("smile \u{1F600}")
+    end
+
+    it "does not raise on invalid UTF-8" do
+      expect(described_class.escape_text("a\xFFb".dup.force_encoding("UTF-8"))).to eq("ab")
     end
   end
 

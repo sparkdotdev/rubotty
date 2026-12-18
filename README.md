@@ -12,6 +12,8 @@ One deployment can serve several communities. Each community has its own rooms, 
 
 Moderation commands work across a room rather than on just one platform. Optional filters, FAQs, translation, event reminders and guest access can be enabled per community or room; settings stay in the control-plane database.
 
+In the dashboard, enable Moderated Image Posting for a community or room to hold incoming images for operator review. Operators can approve or reject images by DM using the supplied commands. Approved images are reposted with attribution. Bot Mention Alerts sends operators a DM when someone directly mentions the bot in a room. Both features are disabled by default.
+
 The web dashboard provides configuration, advanced moderation and day-to-day operations. The YAML HTTP API supports external clients, room message streams and remote systems that want to participate in the bridge. Operator scripts offer another way to add room-specific behaviour.
 
 The service can use SQLite, PostgreSQL or MariaDB for its control plane. The relay worker and web process share that database, with persistent message mappings and jobs carrying state across restarts.
@@ -55,12 +57,12 @@ Run `bundle exec ruby bin/rubotty run` for the relay and `bundle exec ruby bin/r
 Rubotty releases include the source and [Railpack build configuration](railpack.json). Install Docker and [Railpack 0.43.0](https://github.com/railwayapp/railpack/releases/tag/v0.43.0) on your build machine, then set `BUILDKIT_HOST` using the [Railpack BuildKit setup](https://railpack.com/getting-started/#building). Build from a release tag:
 
 ```sh
-git clone --branch v0.8.3 --depth 1 https://github.com/sparkdotdev/rubotty.git
+git clone --branch v0.8.4 --depth 1 https://github.com/sparkdotdev/rubotty.git
 cd rubotty
-railpack build --name rubotty:0.8.3 \
+railpack build --name rubotty:0.8.4 \
   --env "SOURCE_COMMIT=$(git rev-parse HEAD)" \
   --env BUNDLE_WITH=postgres:mariadb .
-docker image inspect rubotty:0.8.3 --format '{{.Id}}'
+docker image inspect rubotty:0.8.4 --format '{{.Id}}'
 ```
 
 The build includes Ruby, Lua, the dashboard assets and media tools. `BUNDLE_WITH` adds the optional PostgreSQL and MariaDB drivers alongside SQLite. Supply your bot credentials and private configuration at runtime. Run `bundle exec bin/rubotty run` for the relay and `bundle exec bin/rubotty web` for the web surface from the same image, with a shared database, persistent storage and a web health check at `/healthz`.

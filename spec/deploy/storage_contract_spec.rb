@@ -23,7 +23,7 @@ RSpec.describe "the local storage contract" do
       expect([url.user, url.password, url.path.delete_prefix("/")]).to eq(
         env.values_at("#{prefix}_USER", "#{prefix}_PASSWORD", database)
       )
-      expect(local.fetch("ports")).to include("#{url.port}:#{url.port}")
+      expect(local.fetch("ports")).to eq(["127.0.0.1:#{url.port}:#{url.port}"])
     end
   end
 

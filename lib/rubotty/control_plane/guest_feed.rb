@@ -210,7 +210,8 @@ module Rubotty
         attachments.map do |attachment|
           next attachment unless attachment.is_a?(Hash) && attachment.key?("url")
 
-          attachment.merge("url" => Util::SafeUrl.public(attachment["url"])).compact
+          safe = Util::SafeUrl.public(attachment["url"])
+          attachment.merge("url" => (safe if Util::SafeUrl.web?(safe))).compact
         end
       end
     end

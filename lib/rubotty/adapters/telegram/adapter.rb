@@ -302,6 +302,7 @@ module Rubotty
         end
 
         def own_account_id = @own_account_id
+        attr_reader :own_username
 
         def running? = !@transport.nil? && @transport.running?
 
@@ -415,6 +416,7 @@ module Rubotty
         def identify
           me = @client.call("getMe")
           @own_account_id = me["id"].to_s
+          @own_username = me["username"]
           logger.info { "signed in to Telegram as @#{me["username"]} (#{@own_account_id})" }
           @own_account_id
         rescue AdapterError => e

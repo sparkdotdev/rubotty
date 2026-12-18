@@ -33,7 +33,7 @@ module Rubotty
                      translation_relay: nil, room_summaries: nil, semantic_analysis: nil,
                      topic_router: nil, content_policy: nil, relay_outcomes: nil, feature_controls: nil,
                      warning_announcements: nil, member_reports: nil, bot_messages: nil,
-                     endpoint_health: nil)
+                     endpoint_health: nil, image_reviews: nil)
         @topology = topology
         @logger = logger
         # Retained so a reload is observable from the runtime and from specs.
@@ -74,7 +74,7 @@ module Rubotty
             relay_outcomes: relay_outcomes,
             feature_controls: feature_controls,
             warning_announcements: warning_announcements, member_reports: member_reports,
-            bot_messages: bot_messages, endpoint_health: endpoint_health
+            bot_messages: bot_messages, endpoint_health: endpoint_health, image_reviews: image_reviews
           ),
           loop_guard: loop_guard,
           logger: logger,
@@ -130,7 +130,7 @@ module Rubotty
                          relay_fingerprints: nil, translation_relay: nil, room_summaries: nil, semantic_analysis: nil,
                          topic_router: nil, content_policy: nil, relay_outcomes: nil, feature_controls: nil,
                          warning_announcements: nil, member_reports: nil, bot_messages: nil,
-                         endpoint_health: nil)
+                         endpoint_health: nil, image_reviews: nil)
         features = []
 
         # Keep recognised moderation verbs refused rather than relayed without a
@@ -161,6 +161,8 @@ module Rubotty
           ephemeral: ephemeral, cleanup: cleanup, audit: audit, feature_controls: feature_controls,
           identity_directory: identity_directory
         )
+
+        features << Features::BotMentions.new(adapters: adapters, notifier: admin_notifier, storage: storage)
 
         # Add warning commands only with the shared service; they remain scoped
         # and operator-gated.
@@ -234,6 +236,8 @@ module Rubotty
           topology: topology, adapters: adapters, storage: storage, logger: logger,
           ephemeral: ephemeral, cleanup: cleanup, audit: audit
         )
+
+        features << Features::ImageModeration.new(service: image_reviews)
 
         # A command typed bare asks for its fields one at a time instead of
         # printing usage, and hands the finished line back to #handle the way a

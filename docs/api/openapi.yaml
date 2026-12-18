@@ -41,6 +41,13 @@ info:
     the resource is real.
 
 
+    A path containing an encoded slash (`%2F`), an encoded backslash (`%5C`)
+    or a dot segment (`.` or `..`, encoded or not) answers 404 for a
+    caller who sent a valid key; the path is never rewritten into another
+    route. An unknown route answers 404 as well. Both carry the YAML body
+    `error: not found`. A request with no valid key still answers 401 first.
+
+
     The version is the service release this contract was written against.
   # The specification uses this repository's unchanged PolyForm Strict licence.
   license:
@@ -68,8 +75,10 @@ tags:
     description: >-
       A remote system bridged in as a first party platform: posting a
       message, editing or deleting one, and adding or removing a reaction,
-      each carrying its own real author. Reachable only with an API key
-      scoped to one platform integration.
+      each carrying its own real author. Reachable only with a developer key
+      bound to one platform account, as the bearer authentication description
+      explains. Such a key reaches nothing outside these routes except
+      `GET /communities/{slug}`.
   - name: Channels
     description: One platform endpoint (a Telegram supergroup, a Discord channel, and so on) bridged into a room.
   - name: People
@@ -103,8 +112,8 @@ tags:
   - name: Integrations
     description: >-
       A deployment-wide connection to an outside service, e.g. LibreTranslate.
-      Administrator only, and read only through this API: a connection is
-      written and tested through the dashboard.
+      Administrator only. A connection is read and saved through this API, and
+      tested through the dashboard.
   - name: Guest invites
     description: Time-bounded, token-gated links into the guest chat portal.
   - name: Events
@@ -397,8 +406,8 @@ paths:
         A deployment-wide connection to an outside service, e.g.
         LibreTranslate. Every integration this deployment knows about is
         listed, configured or not; one nobody has set up yet still appears,
-        with url null and api_key_set false. Read only: every write goes
-        through the dashboard, which is also where a connection is tested.
+        with url null and api_key_set false. Saving one is the PATCH on its
+        own path; a connection is tested through the dashboard.
       tags: [Integrations, Admin]
       responses:
         "200":
@@ -557,6 +566,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/Viewer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -749,6 +760,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/Administrator"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -846,6 +859,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/IssuedAuthToken"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -992,6 +1007,8 @@ paths:
                       to act on it later.
                   room_key: { type: string }
                 required: [status, id, room_key]
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1045,6 +1062,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1102,6 +1121,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1133,6 +1154,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1220,10 +1243,14 @@ paths:
         into the same room. Answers 201 with the new message's id, which
         a later edit, delete or reaction on this same message addresses.
 
-        Reachable only with an API key scoped to one platform_account
-        (see the API key resource). An ordinary developer or
-        administrator key, a channel_id this account has no mapping for,
-        and another community's slug all answer the same 404.
+        Reachable only with a developer key bound to one platform account
+        when it was issued (the key list reports the binding as
+        `platform_account`). An ordinary developer or administrator key, a
+        channel_id this account has no mapping for, and another community's
+        slug all answer the same 404.
+
+        Every attachment url must be an http or https URL. Any other scheme,
+        or a bare path, answers 422 and nothing is queued.
       tags: [Bridge]
       parameters:
         - $ref: "#/components/parameters/slug"
@@ -1241,6 +1268,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/BridgeMessageQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1248,7 +1277,9 @@ paths:
         "413":
           $ref: "#/components/responses/RequestTooLarge"
         "422":
-          description: The body and every attachment were both empty, or the body was over 4000 characters.
+          description: >-
+            The body and every attachment were both empty, the body was over
+            4000 characters, or an attachment url was not an http or https URL.
           content:
             application/yaml:
               schema:
@@ -1274,6 +1305,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1281,7 +1314,7 @@ paths:
         "413":
           $ref: "#/components/responses/RequestTooLarge"
         "422":
-          description: The body was empty.
+          description: The body was empty or over 4000 characters. An over-long edit is refused, never cut short.
           content:
             application/yaml:
               schema:
@@ -1305,6 +1338,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1336,6 +1371,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1367,6 +1404,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1404,6 +1443,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1434,6 +1475,8 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/BridgeQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1860,6 +1903,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/CommunityViewer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2052,6 +2097,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/IssuedAuthToken"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2777,7 +2824,8 @@ paths:
         dashboard reads to build its per-feature config form, restated as
         data. Deployment-wide rather than community-scoped, since the shape
         is identical for every community: no slug is named, and a developer
-        key reads it the same way an administrator key does.
+        key reads it the same way an administrator key does. A developer key
+        bound to a platform account answers 404.
 
 
         This is the authority on config keys, and the only one. The static
@@ -2801,6 +2849,8 @@ paths:
                 required: [features]
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -2914,6 +2964,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/WordFilterEntries"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2976,6 +3028,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/WordFilterEntries"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -3022,6 +3076,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/FaqEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -3087,6 +3143,8 @@ paths:
             application/yaml:
               schema:
                 $ref: "#/components/schemas/FaqEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -3912,6 +3970,12 @@ paths:
           $ref: "#/components/responses/Invalid"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          description: The mute could not be recorded because storage was unavailable. Nothing changed.
+          content:
+            application/yaml:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /admin/communities/{slug}/mutes/{id}:
     delete:
@@ -5193,7 +5257,14 @@ components:
       description: >-
         A developer key (one community) or an administrator key (global),
         issued and revoked from the operator dashboard's key management page.
-        Sent as `Authorization: Bearer <token>`. The key is resolved fresh on
+        A developer key may also be bound to one platform account when it is
+        issued. Such a key reaches only the routes under
+        `/communities/{slug}/bridge/` and `GET /communities/{slug}`, and only
+        for its own community. Every other route under `/communities/{slug}/`
+        and `GET /features/schema` answer it with 404, and an `/admin/` route
+        answers it with 403 like any developer key. The key list reports the
+        binding as `platform_account`.
+        Sent in the `Authorization` header as the word `Bearer`, a space, then the key. The key is resolved fresh on
         every request and never cached, so a revocation takes effect on the
         next call.
 
@@ -5704,7 +5775,8 @@ components:
             $ref: "#/components/schemas/Error"
     BadRequest:
       description: >-
-        A request body that is not a YAML mapping, a config value that is not a
+        A request body that cannot be read as YAML or is not a YAML mapping, a
+        YAML boolean sent where text is expected, a config value that is not a
         mapping, or a query parameter outside its allowed set.
       content:
         application/yaml:
@@ -6035,7 +6107,11 @@ components:
       type: object
       required: [url]
       properties:
-        url: { type: string, description: "A publicly fetchable URL. Required." }
+        url:
+          type: string
+          description: >-
+            A publicly fetchable http or https URL. Required. Any other
+            scheme is a 422 on the operation that carried it.
         filename: { type: string }
         mime_type: { type: string }
         kind:
@@ -6079,7 +6155,7 @@ components:
         body:
           type: string
           maxLength: 4000
-          description: The message's new text. Empty is a 422.
+          description: The message's new text. Empty or over the limit is a 422; it is never cut short.
         author:
           $ref: "#/components/schemas/BridgeAuthor"
 
@@ -6968,6 +7044,11 @@ components:
           nullable: true
           description: The community slug, or null for an administrator key.
         label: { type: string, description: "What the key was issued for." }
+        platform_account:
+          type: string
+          description: >-
+            The platform account a developer key is bound to, which confines
+            it to the Bridge routes. Absent for an ordinary key.
         created_by:
           type: string
           nullable: true
@@ -6987,7 +7068,7 @@ components:
         action:
           type: string
           description: >-
-            The action's own name, either toggle_<feature>/configure_<feature>
+            The action's own name, either toggle_{feature}/configure_{feature}
             for a feature's two grants, or a fixed whole-section name
             (moderate_user, manage_rooms, manage_discovered,
             manage_operator_requests, manage_redirection, manage_alerts,
@@ -8135,7 +8216,16 @@ components:
           $ref: "#/components/schemas/Timestamp"
         expires_at:
           $ref: "#/components/schemas/Timestamp"
-      required: [id, filename, content_type, byte_size, sealed_bytes, source, created_at, expires_at]
+        served_count:
+          type: integer
+          description: How many downloads of the file have been counted against its limit.
+        serve_limit:
+          type: integer
+          description: How many counted downloads the file allows before its link stops working.
+        serves_remaining:
+          type: integer
+          description: The serve limit less the served count, never below zero.
+      required: [id, filename, content_type, byte_size, sealed_bytes, source, created_at, expires_at, served_count, serve_limit, serves_remaining]
 
     FileWithLink:
       allOf:

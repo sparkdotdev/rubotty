@@ -124,6 +124,25 @@ RSpec.describe "the REST API's bridge messaging surface", :control_plane do
       expect(models.api_wrapper_pending_event.count).to eq(0)
     end
 
+    it "rejects an attachment whose url is not http or https" do
+      channel!
+      post "/communities/sample/bridge/channels/support-42/messages",
+           { "body" => "hi", "author" => { "id" => "u1" },
+             "attachments" => [{ "url" => "javascript:alert(1)" }] }, bearer(bridge_token)
+
+      expect(last_response.status).to eq(422)
+      expect(models.api_wrapper_pending_event.count).to eq(0)
+    end
+
+    it "accepts an attachment whose url is https" do
+      channel!
+      post "/communities/sample/bridge/channels/support-42/messages",
+           { "body" => "hi", "author" => { "id" => "u1" },
+             "attachments" => [{ "url" => "https://example.org/a.png" }] }, bearer(bridge_token)
+
+      expect(last_response.status).to eq(201)
+    end
+
     it "rejects a body past the length cap" do
       channel!
       oversize = "x" * (Rubotty::ControlPlane::ApiWrapperEvents::MAX_BODY + 1)
@@ -206,6 +225,16 @@ RSpec.describe "the REST API's bridge messaging surface", :control_plane do
             { "body" => "  ", "author" => { "id" => "u1" } }, bearer(bridge_token)
 
       expect(last_response.status).to eq(422)
+    end
+
+    it "rejects a body past the length cap instead of cutting it" do
+      channel!
+      oversize = "x" * (Rubotty::ControlPlane::ApiWrapperEvents::MAX_BODY + 1)
+      patch "/communities/sample/bridge/channels/support-42/messages/900",
+            { "body" => oversize, "author" => { "id" => "u1" } }, bearer(bridge_token)
+
+      expect(last_response.status).to eq(422)
+      expect(models.api_wrapper_pending_event.count).to eq(0)
     end
   end
 
@@ -309,6 +338,68 @@ RSpec.describe "the REST API's bridge messaging surface", :control_plane do
 
       expect(last_response.status).to eq(404)
       expect(models.api_wrapper_pending_event.count).to eq(0)
+    end
+  end
+  # A key issued with a platform_account is handed to a remote system so it can post as
+  # that one bridged account. It reaches the bridge routes and the bare community read
+  # (so the integration can verify its credential), and nothing else.
+  describe "a bridge key outside the bridge routes" do
+    let(:token) { bridge_token }
+    let(:room_key) { community.rooms_dataset.first.room_key }
+
+    it "cannot read the community's features" do
+      get "/communities/sample/features", {}, bearer(token)
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "cannot replace the word filter" do
+      before = deps.word_filter_entries.list(community: community, selector: "all")
+      put "/communities/sample/word-filter/entries", { "entries" => ["x"] }, bearer(token)
+
+      expect(last_response.status).to eq(404)
+      expect(deps.word_filter_entries.list(community: community, selector: "all")).to eq(before)
+    end
+
+    it "cannot post into a room as the community" do
+      post "/communities/sample/rooms/#{room_key}/messages", { "body" => "hi" }, bearer(token)
+
+      expect(last_response.status).to eq(404)
+      expect(models.api_pending_message.count).to eq(0)
+    end
+
+    it "cannot mint a viewer token" do
+      before = deps.auth_tokens.list(every: true).size
+      post "/communities/sample/auth-tokens", { "viewer" => "true" }, bearer(token)
+
+      expect(last_response.status).to eq(404)
+      expect(deps.auth_tokens.list(every: true).size).to eq(before)
+    end
+
+    it "cannot read the feature schema" do
+      get "/features/schema", {}, bearer(token)
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "still reads the bare community, so an integration can verify its credential" do
+      get "/communities/sample", {}, bearer(token)
+
+      expect(last_response.status).to eq(200)
+    end
+
+    it "still posts through the bridge route" do
+      channel!
+      post "/communities/sample/bridge/channels/support-42/messages",
+           { "body" => "hi", "author" => { "id" => "u1" } }, bearer(token)
+
+      expect(last_response.status).to eq(201)
+    end
+
+    it "leaves an ordinary developer key on the developer routes" do
+      get "/communities/sample/features", {}, bearer(plain_developer_token)
+
+      expect(last_response.status).to eq(200)
     end
   end
 end

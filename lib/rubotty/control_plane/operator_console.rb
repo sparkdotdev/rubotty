@@ -78,7 +78,8 @@ module Rubotty
                      web_login: nil, dashboard_url: nil, feature_controls: nil, analytics: nil,
                      vindication: nil, proposals: nil, sessions: MemorySessions.new, viewers: Security::DashboardViewers.default,
                      administrators: Security::DashboardAdministrators.default,
-                     community_viewers: nil, auth: nil, undelivered: nil, adapters: {}, logger: nil)
+                     community_viewers: nil, auth: nil, undelivered: nil, adapters: {}, logger: nil,
+                     image_reviews: nil)
         @operator_flow = operator_flow
         @undelivered = undelivered
         @adapters = adapters
@@ -92,6 +93,7 @@ module Rubotty
         @analytics = analytics
         @vindication = vindication
         @proposals = proposals
+        @image_reviews = image_reviews
         @sessions = sessions
         @viewers = viewers
         @administrators = administrators
@@ -124,6 +126,8 @@ module Rubotty
         # and whatever this lane answers back, including nothing.
         flush_undelivered(adapter, account, author)
         memberships = operated_communities(adapter, author)
+        review = @image_reviews&.answer(text: text, memberships: memberships, author: author)
+        return review unless review.nil?
         # A viewer who operates nothing still reaches the console, so `web-login`
         # can mint them the read-only dashboard link their status entitles them
         # to. Every community-scoped command here holds or answers "none" for
@@ -284,6 +288,10 @@ module Rubotty
         ]
         lines << "  auth <token>         redeem a token somebody handed you" if auth?
         lines << "  vindicate <code> <why>  reverse a content policy action, and say so" if vindication?
+        if @image_reviews
+          lines << "  approve-image <code>  repost a held image"
+          lines << "  reject-image <code>   refuse a held image"
+        end
         if feature_controls?
           lines << "  config               every feature and whether it is on"
           lines << "  config <feature>     one feature's settings, every scope"

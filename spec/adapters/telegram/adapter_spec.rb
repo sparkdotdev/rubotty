@@ -452,6 +452,15 @@ RSpec.describe Rubotty::Adapters::Telegram::Adapter do
     # A relay's whole job is not losing what it carries; these three cover the
     # ways the same message can arrive with more than one attachment.
     describe "a message with more than one attachment" do
+      it "groups native photo file IDs when reposting an approved album" do
+        http.on("sendMediaGroup", [{ "message_id" => 501 }, { "message_id" => 502 }])
+        photos = %w[one two].map { |id| Rubotty::Core::Attachment.new(kind: :photo, native_ref: id) }
+
+        adapter.deliver(outgoing.with(attachments: photos), general)
+
+        expect(http.last("sendMediaGroup").params["media"].map { |item| item["media"] }).to eq(%w[one two])
+      end
+
       it "sends every document rather than only the first of three" do
         http.on("sendDocument", { "message_id" => 601 })
         http.on("sendDocument", { "message_id" => 602 })

@@ -4,6 +4,7 @@ require "spec_helper"
 require "rubotty/dashboard"
 require "rubotty/storage/schema"
 require "rack/test"
+require "yamlcamel"
 
 # Driven in-process with rack-test, against seeded data in the same durable
 # tables the bot itself writes.
@@ -519,7 +520,7 @@ RSpec.describe "Dashboard analytics", :control_plane do
 
       login!
       get "/internal/communities/sample/analytics"
-      drawn = YAML.safe_load(last_response.body, permitted_classes: [Time, Date])["reports"]
+      drawn = YAMLCamel.load(last_response.body)["reports"]
                   .find { |entry| entry["id"] == "model_calls" }
 
       expect(drawn).to include("title" => "Model-backed features", "available" => true)
@@ -534,7 +535,7 @@ RSpec.describe "Dashboard analytics", :control_plane do
     def model_call_stat_rows
       login!
       get "/internal/communities/sample/analytics"
-      YAML.safe_load(last_response.body, permitted_classes: [Time, Date])["reports"]
+      YAMLCamel.load(last_response.body)["reports"]
           .find { |entry| entry["id"] == "model_calls" }["stats"]
     end
 

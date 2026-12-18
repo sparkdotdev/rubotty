@@ -46,12 +46,16 @@ module Rubotty
           "service-unavailable" => 503
         }.freeze
 
+        # Characters XML 1.0 forbids outright. A stanza carrying one is not
+        # well formed, and the server closes the stream on it.
+        XML_ILLEGAL = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/
+
         module_function
 
         # XMPP is XML, so user text put into a stanza must be escaped, and an
         # attribute value doubly so (the quote characters).
         def escape_text(text)
-          text.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
+          text.to_s.scrub("").gsub(XML_ILLEGAL, "").gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
         end
 
         def escape_attr(text)

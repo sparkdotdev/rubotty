@@ -139,6 +139,22 @@ RSpec.describe "docs/api/openapi.yaml against the real API", :control_plane, :ap
       expect(offenders).to be_empty, offenders.join("\n")
     end
 
+    # The file upload alone takes multipart bytes rather than a YAML mapping, and a bad
+    # upload answers 422, so the unreadable body answer applies to every other body.
+    it "declares the malformed body answer for every operation accepting a YAML or form body" do
+      body_operations = operations.select do |path, verb, operation|
+        next false unless operation.key?("requestBody")
+
+        body, = follow("#/paths/#{escape(path)}/#{verb}/requestBody")
+        !body.fetch("content", {}).key?("multipart/form-data")
+      end
+      expect(body_operations.size).to eq(49)
+      offenders = body_operations.filter_map do |path, verb, operation|
+        "#{verb.upcase} #{path}: no 400 declared" unless operation.fetch("responses", {}).key?("400")
+      end
+      expect(offenders).to be_empty, offenders.join("\n")
+    end
+
     it "accepts only YAML or form encoding on a request body" do
       offenders = operations.filter_map do |path, verb, op|
         next nil if op["requestBody"].nil?

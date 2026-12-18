@@ -61,6 +61,16 @@ module Rubotty
       # Sinatra's Host whitelist is disabled and the proxy is the trust
       # boundary.
       set :host_authorization, permitted_hosts: []
+      # RequestGuard refuses dot segments and encoded separators itself, so the
+      # path a key was authorised for is the path that is routed, not a rewrite.
+      set :protection, except: :path_traversal
+
+      # Sinatra's stock 404 page would replace the YAML content type set below.
+      # Every 404 in this file carries exactly this body.
+      not_found do
+        content_type "application/yaml"
+        yaml_body("error" => "not found")
+      end
 
       # The build this process is actually running, so "has the fix deployed
       # yet" is one request rather than a guess. A header, not a route: it
@@ -68,6 +78,10 @@ module Rubotty
       # one unauthenticated path, since a liveness probe should not hand an
       # anonymous caller the exact release this deployment is on (#1918).
       VERSION_HEADER = "X-Rubotty-Version"
+
+      # The one family of routes a key carrying a platform_account reaches,
+      # besides the bare community read.
+      BRIDGE_ROUTE = %r{\A/communities/[^/]+/bridge/}
 
       # Every response defaults to YAML; {#healthz} is the one exception,
       # overriding it to text/plain for a liveness probe. Set here, in a
@@ -78,6 +92,8 @@ module Rubotty
         next if request.path_info == "/healthz"
 
         authenticate!
+        halt 404, yaml_body("error" => "not found") if RequestGuard.ambiguous_path?(request.path_info)
+
         headers VERSION_HEADER => Rubotty::VERSION.to_s
       end
 
@@ -592,6 +608,9 @@ module Rubotty
         reject_yaml_boolean!(given["body"])
         body = given["body"].to_s
         halt 422, yaml_body("error" => "body cannot be empty") if body.strip.empty?
+        if body.length > ControlPlane::ApiWrapperEvents::MAX_BODY
+          halt 422, yaml_body("error" => "body is longer than #{ControlPlane::ApiWrapperEvents::MAX_BODY} characters")
+        end
 
         deps.api_wrapper_events.enqueue_edit(
           account: current_key.platform_account, channel_id: channel.route_key,
@@ -1139,6 +1158,8 @@ module Rubotty
       # a client can learn what `config` accepts without reading source.
       # Deployment-wide: the shape is identical for every community.
       get "/features/schema" do
+        halt 404, yaml_body("error" => "not found") if bridge_key?
+
         yaml_body("features" => feature_catalog_payload)
       end
 
@@ -1930,6 +1951,17 @@ module Rubotty
 
         def administrator? = current_key.scope == ControlPlane::ApiKeys::SCOPE_ADMINISTRATOR
 
+        # A key issued with a platform_account is handed to a remote system so
+        # it can act as one bridged account, not as the community.
+        def bridge_key? = !current_key.platform_account.nil?
+
+        # The routes a bridge key reaches: the /bridge family, and the bare
+        # community read so an integration can verify its credential.
+        def bridge_key_route?
+          request.path_info.match?(BRIDGE_ROUTE) ||
+            (request.get? && request.path_info.match?(%r{\A/communities/[^/]+\z}))
+        end
+
         # Resolve the bearer token into a live key, or halt. Runs on every
         # request but {#healthz}; stamps last_used_at and records against the
         # rate limiter on every successful authentication, so a key's
@@ -2010,6 +2042,7 @@ module Rubotty
           row = deps.community(slug)
           halt 404, yaml_body("error" => "not found") if row.nil?
           halt 404, yaml_body("error" => "not found") if !administrator? && current_key.community_id != row.id
+          halt 404, yaml_body("error" => "not found") if bridge_key? && !bridge_key_route?
 
           row
         end
@@ -2142,6 +2175,8 @@ module Rubotty
           hashes.filter_map do |a|
             url = presence(a["url"])
             next nil if url.nil?
+
+            halt 422, yaml_body("error" => "attachment url must be http or https") unless Util::SafeUrl.web?(url)
 
             { url: url, filename: presence(a["filename"]), mime_type: presence(a["mime_type"]),
               kind: presence(a["kind"]), caption: presence(a["caption"]) }
@@ -2803,8 +2838,9 @@ module Rubotty
           }
         end
 
+        # The platform account is left out of an ordinary key, as the schema says.
         def api_key_payload(key)
-          {
+          payload = {
             "public_id" => key.public_id,
             "scope" => key.scope,
             "community" => key.community_id && models.community[key.community_id]&.slug,
@@ -2813,6 +2849,8 @@ module Rubotty
             "revoked_at" => key.revoked_at&.to_s,
             "last_used_at" => key.last_used_at&.to_s
           }
+          payload["platform_account"] = key.platform_account unless key.platform_account.nil?
+          payload
         end
 
         # 404 only for a name this deployment has never heard of; a KNOWN

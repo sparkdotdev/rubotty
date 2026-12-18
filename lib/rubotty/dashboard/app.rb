@@ -71,6 +71,7 @@ module Rubotty
             bot_url: env["RUBOTTY_BOT_INTERNAL_URL"], secret: env["RUBOTTY_INTERNAL_SECRET"], logger: logger
           )
           set :deploy_drift, deploy_drift || App.build_deploy_drift(config: deps.config, env: env, logger: logger)
+          set :login_throttle, LoginThrottle.new
         end
       end
 
@@ -100,6 +101,9 @@ module Rubotty
       # Empty rather than ENV, so a subclass built directly rather than through
       # {.assemble} reads no secret and no switch out of the real environment.
       set :dashboard_env, {}
+      # Failed password logins per client address. {.assemble} gives each
+      # assembled app its own, so a counter never outlives the app it guards.
+      set :login_throttle, LoginThrottle.new
 
       # The compiled head script for a public folder, read once and kept: it is
       # inlined into every client-rendered page, so a per-request file read would be a
@@ -255,7 +259,17 @@ module Rubotty
           return erb :login
         end
 
+        throttle = settings.login_throttle
+        client = request.ip.to_s
+        if throttle.blocked?(client)
+          headers "Retry-After" => throttle.retry_after(client).to_s
+          @error = "Too many attempts. Try again in a few minutes."
+          status 429
+          return erb :login
+        end
+
         if Rack::Utils.secure_compare(secret, params[:secret].to_s)
+          throttle.reset!(client)
           # Same first move /operator-login makes: without it an operator's
           # community scope survives into the administrator session.
           session.clear
@@ -268,6 +282,7 @@ module Rubotty
           session[:expires_at] = Time.now.to_i + PASSWORD_SESSION_TTL
           redirect to("/")
         else
+          throttle.failure!(client)
           @error = "That secret is not correct."
           status 401
           erb :login

@@ -15,7 +15,7 @@ module Rubotty
       # A name may cover several classes, e.g. EventCommand and EventRsvp both
       # answer "events" so one feature_settings row gates both.
       PIPELINE_ORDER = %w[
-        moderation moderated_room warnings reports identity_history word_filter content_policy mention_spam link_filter anti_spam multipost
+        moderation moderated_room bot_mentions warnings reports identity_history word_filter content_policy mention_spam link_filter anti_spam multipost image_moderation
         command_builder faq semantic_analysis topic_routing link_annotation operator_requests greetings utility_commands keyword_watch nickname redirection
         identify_topic guest_portal file_rehosting events poll anti_raid
         room_summaries scripts translation disabled_command_notice bridge
@@ -29,6 +29,8 @@ module Rubotty
           Features::Moderation,
           Features::WordFilter,
           Features::ModeratedRoom,
+          Features::ImageModeration,
+          Features::BotMentions,
           Features::ContentPolicy,
           Features::MentionSpam,
           Features::LinkFilter,

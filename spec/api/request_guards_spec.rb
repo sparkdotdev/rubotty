@@ -194,4 +194,68 @@ RSpec.describe "API request guards", :control_plane do
     expect(guard.call(env).first).to eq(204)
     expect(captured).to eq(8 * 1024 * 1024 * 1024 + Rubotty::Api::App::UPLOAD_ENVELOPE_BYTES)
   end
+  # The path a key is authorised for must be the path that is routed, so encoded
+  # separators and dot segments are refused rather than rewritten into another route.
+  describe "ambiguous paths" do
+    let(:developer) { deps.api_keys.issue(scope: "developer", community: community, label: "path fixture") }
+
+    def get_path(path, token: developer.token)
+      headers = token ? { "HTTP_AUTHORIZATION" => "Bearer #{token}" } : {}
+      status, _headers, response = app.call(Rack::MockRequest.env_for(path, method: "GET", **headers))
+      body = +""
+      response.each { |chunk| body << chunk }
+      [status, body]
+    ensure
+      response.close if response.respond_to?(:close)
+    end
+
+    [
+      "/communities/sample/rooms/general/..%2F..%2Ffeatures",
+      "/communities/sample/rooms/general/%2E%2E/%2E%2E/features",
+      "/communities/sample/rooms/a%2Fb",
+      "/communities/sample/rooms/a%5Cb",
+      "/admin/../communities/sample/features",
+      "/communities/sample/admin%2F..%2Ffeatures"
+    ].each do |path|
+      it "answers 404 in YAML for #{path}" do
+        status, body = get_path(path)
+
+        expect(status).to eq(404)
+        expect(YAMLCamel.load(body)).to eq("error" => "not found")
+      end
+    end
+
+    it "still routes an ordinary path" do
+      expect(get_path("/communities/sample/features").first).to eq(200)
+    end
+
+    it "still answers 401 to an unauthenticated caller, whatever the path" do
+      expect(get_path("/communities/sample/rooms/a%2Fb", token: nil).first).to eq(401)
+    end
+
+    it "refuses them in the app itself when it is assembled without the guard" do
+      api_deps = deps
+      bare = Class.new(Rubotty::Api::App) do
+        set :deps, api_deps
+        set :api_env, {}
+        set :api_logger, nil
+        set :request_guard_marker, Object.new
+        get("/splat-fixture/*") { "reached" }
+      end
+      env = Rack::MockRequest.env_for("/splat-fixture/a%2Fb", method: "GET",
+                                     "HTTP_AUTHORIZATION" => "Bearer #{developer.token}")
+      status, _headers, response = bare.call(env)
+      response.close if response.respond_to?(:close)
+
+      expect(status).to eq(404)
+    end
+
+    it "recognises encoded separators, backslashes and dot segments, and nothing else" do
+      guard = Rubotty::Api::RequestGuard
+      expect(guard.ambiguous_path?("/communities/sample/rooms/a%2fb")).to be(true)
+      expect(guard.ambiguous_path?("/communities/sample/rooms/./general")).to be(true)
+      expect(guard.ambiguous_path?("/communities/sample/rooms/general")).to be(false)
+      expect(guard.ambiguous_path?("/communities/sample/rooms/a.b")).to be(false)
+    end
+  end
 end

@@ -373,10 +373,13 @@ end
 RSpec.describe "the sandbox child's environment" do
   around do |example|
     original = ENV.fetch("RUBOTTY_TEST_TOKEN", nil)
+    original_lua_path = ENV.fetch("LUA_PATH", nil)
     ENV["RUBOTTY_TEST_TOKEN"] = "do-not-leak-this-token"
+    ENV["LUA_PATH"] = "/opt/marker/?.lua;;"
     example.run
   ensure
     original.nil? ? ENV.delete("RUBOTTY_TEST_TOKEN") : ENV["RUBOTTY_TEST_TOKEN"] = original
+    original_lua_path.nil? ? ENV.delete("LUA_PATH") : ENV["LUA_PATH"] = original_lua_path
   end
 
   # A stand-in for the Lua interpreter: a real executable, spawned the same
@@ -396,7 +399,7 @@ RSpec.describe "the sandbox child's environment" do
       length = STDIN.read(4).unpack1("N")
       STDIN.read(length) if length.positive?
 
-      value = "TOKEN=\#{ENV["RUBOTTY_TEST_TOKEN"]}|PATH_SET=\#{ENV["PATH"] ? "yes" : ""}"
+      value = "TOKEN=\#{ENV["RUBOTTY_TEST_TOKEN"]}|PATH_SET=\#{ENV["PATH"] ? "yes" : ""}|LUA_PATH=\#{ENV["LUA_PATH"]}"
       fixstr = ->(s) { [0xA0 | s.bytesize, s].pack("Ca*") }
       str8 = ->(s) { [0xD9, s.bytesize, s].pack("CCa*") }
       body = [0x82].pack("C") + fixstr.call("t") + fixstr.call("done") + fixstr.call("v") + str8.call(value)
@@ -410,11 +413,13 @@ RSpec.describe "the sandbox child's environment" do
     script
   end
 
-  it "does not hand the sandbox child this process's tokens" do
+  # The operator sets LUA_PATH so the child can find the vendored MessagePack on
+  # a buildpack deployment; without it every invocation fails.
+  it "hands the sandbox child the Lua module search path but not the tokens" do
     Dir.mktmpdir("rubotty-child-env-spec") do |dir|
       child = Rubotty::Scripting::Child.new(binary: fake_interpreter(dir), logger: Rubotty::Log.null)
       begin
-        expect(child.run(source: "ignored")).to eq("TOKEN=|PATH_SET=yes")
+        expect(child.run(source: "ignored")).to eq("TOKEN=|PATH_SET=yes|LUA_PATH=/opt/marker/?.lua;;")
       ensure
         child.close
       end

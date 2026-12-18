@@ -139,6 +139,17 @@ RSpec.describe Rubotty::ControlPlane::GuestFeed, :control_plane do
       expect(entry.attachments.first["filename"]).to eq("f.jpg")
     end
 
+    # The bridge API once accepted any scheme; the guest page puts the url in a link.
+    it "strips a stored url that is not http or https" do
+      feed.record_in(
+        community_id: community.id, room_id: room.id, author_label: "Ada", body: "look",
+        attachments: [{ "kind" => "document", "url" => "javascript:alert(1)", "filename" => "f.txt" }]
+      )
+      entry = feed.for_guest(invite: invite.refresh, since: 0).first
+      expect(entry.attachments.first).not_to have_key("url")
+      expect(entry.attachments.first["filename"]).to eq("f.txt")
+    end
+
     it "carries an ordinary stored url through untouched" do
       feed.record_in(
         community_id: community.id, room_id: room.id, author_label: "Ada", body: "look",

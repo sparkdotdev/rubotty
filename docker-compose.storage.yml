@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: bridge
       POSTGRES_USER: bridge
       POSTGRES_DB: bridge_test
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "bridge"]
       interval: 5s
@@ -26,7 +26,7 @@ services:
       MARIADB_USER: bridge
       MARIADB_PASSWORD: bridge
       MARIADB_ROOT_PASSWORD: bridge
-    ports: ["3306:3306"]
+    ports: ["127.0.0.1:3306:3306"]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

@@ -279,10 +279,6 @@ module Rubotty
         # it needs the adapters and the ephemeral poster, and the console that
         # hosts the command is built next so it can hold this.
         @content_policy_vindication = build_content_policy_vindication
-        # Authenticated operators use this stateful wrapper; others fall through
-        # to the request lane. Nil without a control plane. Built after the
-        # services its commands reach, which is why it comes this late.
-        @operator_console = build_operator_console
         # Per-endpoint content records supplement relay claims. The bridge writes
         # both at fan-out; this is nil without a control plane.
         @relay_fingerprints = build_relay_fingerprints
@@ -291,6 +287,11 @@ module Rubotty
         @rehosted_files = build_rehosted_files
         @upload_tickets = build_upload_tickets
         @rehoster = build_rehoster
+        @image_reviews = build_image_reviews
+        register_image_reviews_prune
+        # The console also answers image review decisions, so it follows the
+        # file store used to retain pending uploads.
+        @operator_console = build_operator_console
         @upload_announcer = build_upload_announcer
         # Register daily file expiry before boot recovery.
         register_rehosted_file_expiry
@@ -333,6 +334,7 @@ module Rubotty
           registry: @registry,
           relay_outcomes: @relay_outcomes,
           endpoint_health: @endpoint_health,
+          image_reviews: @image_reviews,
           # Pairs a warning's in-room notice with the message it was about, so
           # a delete through the bot takes the notice with it.
           warning_announcements: @warning_announcements,
@@ -1643,6 +1645,24 @@ module Rubotty
                                      video: build_video_rehost_relay, logger: Log.tagged(logger, "files"))
       end
 
+      def build_image_reviews
+        return nil unless @registry && control_plane_models && @admin_notifier
+
+        ControlPlane::ImageReviews.new(
+          db: control_plane_models.db, registry: @registry, adapters: @adapters,
+          notifier: @admin_notifier, rehoster: @rehoster, files: @rehosted_files,
+          storage: @storage, message_ttl: config.message_ttl,
+          audit: @audit_log, logger: Log.tagged(logger, "image-reviews")
+        )
+      end
+
+      def register_image_reviews_prune
+        return unless @durable_scheduler && @image_reviews
+
+        @durable_scheduler.register(ControlPlane::ImageReviews::PRUNE_KIND) { |_job| @image_reviews.prune }
+        schedule_recurring(ControlPlane::ImageReviews::PRUNE_KIND, ControlPlane::ImageReviews::PRUNE_INTERVAL)
+      end
+
       # Return nil without ImageMagick, leaving oversized images as links.
       def build_image_shrinker
         log = Log.tagged(logger, "files")
@@ -2783,6 +2803,7 @@ module Rubotty
           vindication: @content_policy_vindication,
           # `approve` and `reject` answer a topic move proposal the same way.
           proposals: build_move_decisions,
+          image_reviews: @image_reviews,
           # Recognise both shipped and recently granted viewers.
           viewers: @dashboard_viewers,
           # Recognise granted administrators when minting `web-login` links.

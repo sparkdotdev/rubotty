@@ -27,8 +27,9 @@ module Rubotty
 
       # The only names copied into a transpiler subprocess's environment.
       # Everything else in this process's ENV, bot tokens and DATABASE_URL
-      # included, stays out.
-      SAFE_ENV_VARS = %w[PATH HOME LANG].freeze
+      # included, stays out. LUA_PATH and LUA_CPATH are how moonc, fennel and tl,
+      # which are Lua programs, find their own modules.
+      SAFE_ENV_VARS = %w[PATH HOME LANG LUA_PATH LUA_CPATH].freeze
 
       def initialize(timeout: DEFAULT_TIMEOUT, logger: nil, source_limit: SOURCE_LIMIT,
                      output_limit: OUTPUT_LIMIT, diagnostic_limit: DIAGNOSTIC_LIMIT)

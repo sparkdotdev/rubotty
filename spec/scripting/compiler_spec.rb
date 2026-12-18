@@ -140,10 +140,13 @@ RSpec.describe Rubotty::Scripting::Compiler do
   describe "the child's environment" do
     around do |example|
       original = ENV.fetch("RUBOTTY_TEST_TOKEN", nil)
+      original_lua_path = ENV.fetch("LUA_PATH", nil)
       ENV["RUBOTTY_TEST_TOKEN"] = "do-not-leak-this-token"
+      ENV["LUA_PATH"] = "/opt/marker/?.lua;;"
       example.run
     ensure
       original.nil? ? ENV.delete("RUBOTTY_TEST_TOKEN") : ENV["RUBOTTY_TEST_TOKEN"] = original
+      original_lua_path.nil? ? ENV.delete("LUA_PATH") : ENV["LUA_PATH"] = original_lua_path
     end
 
     # A stand-in for moonc, fennel or tl: a real executable, spawned the same
@@ -158,7 +161,7 @@ RSpec.describe Rubotty::Scripting::Compiler do
     it "does not hand a transpiler subprocess this process's tokens" do
       Dir.mktmpdir("rubotty-compiler-spec") do |dir|
         script = File.join(dir, "echo-env")
-        File.write(script, "#!/bin/sh\necho \"TOKEN=$RUBOTTY_TEST_TOKEN\"\necho \"PATH_SET=${PATH:+yes}\"\n")
+        File.write(script, "#!/bin/sh\necho \"TOKEN=$RUBOTTY_TEST_TOKEN\"\necho \"PATH_SET=${PATH:+yes}\"\necho \"LUA_PATH=$LUA_PATH\"\n")
         File.chmod(0o755, script)
         # mktmpdir gives 0700, so a run as root drops to the script account and
         # then cannot traverse in. A real transpiler sits somewhere world
@@ -172,6 +175,7 @@ RSpec.describe Rubotty::Scripting::Compiler do
 
         expect(result).to include("TOKEN=\n")
         expect(result).to include("PATH_SET=yes")
+        expect(result).to include("LUA_PATH=/opt/marker/?.lua;;")
       end
     end
   end

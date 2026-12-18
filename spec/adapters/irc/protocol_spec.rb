@@ -181,5 +181,23 @@ RSpec.describe Rubotty::Adapters::Irc::Protocol do
     it "drops empty lines produced by blank input" do
       expect(described_class.split_message("")).to eq([])
     end
+
+    it "treats a bare carriage return as a line break" do
+      expect(described_class.split_message("a\rb")).to eq(%w[a b])
+    end
+
+    it "treats a carriage return and line feed pair as one line break" do
+      expect(described_class.split_message("a\r\nb")).to eq(%w[a b])
+    end
+  end
+
+  describe ".wire_safe" do
+    it "removes carriage return, line feed and NUL" do
+      expect(described_class.wire_safe("a\r\nb\0c")).to eq("abc")
+    end
+
+    it "leaves ordinary text and formatting codes alone" do
+      expect(described_class.wire_safe("plain \x02bold\x02 text")).to eq("plain \x02bold\x02 text")
+    end
   end
 end
